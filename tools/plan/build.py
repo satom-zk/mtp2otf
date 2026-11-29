@@ -8,7 +8,7 @@ from plan.constants import MIN_CONNECTOR_OVERLAP, plan_constants
 from plan.constructed import ConstructedMaker
 from plan.features import name_edges, plan_features, reachable, substitutions
 from plan.glyphs import NOTDEF, GlyphMaker, PlanError, encoded_glyphs
-from plan.kerns import plan_kerns
+from plan.spacing import plan_spacing
 from plan.stretch import StretchPlanner
 from plan.types import Glyph, Plan
 
@@ -100,6 +100,11 @@ def make_plan(design, sources, lite=False):
 
     made.sort(key=lambda glyph: names.order_key(glyph.name))
     ordered = (NOTDEF,) + tuple(encoded) + tuple(made)
+    # The TFM kerns become side bearings and MathKern (design
+    # document, section 4.5).
+    ordered, spacing = plan_spacing(
+        design, sources, ordered, optical,
+        {c: glyph.name for glyph in encoded for c in glyph.codepoints})
     family, postscript = product.names(lite)
     return Plan(
         family=family,
@@ -111,7 +116,7 @@ def make_plan(design, sources, lite=False):
         hints={key: value for key, value in maker.hints.items()
                if any(glyph.hints == key for glyph in ordered)},
         features=plan_features(design, rows, glyph_names, optical),
-        kerns=plan_kerns(design, sources, ordered),
+        spacing=spacing,
         constructions=constructions,
         extended_shapes=extended,
         constants=constants,

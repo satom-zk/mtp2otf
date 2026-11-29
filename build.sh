@@ -75,8 +75,11 @@ if ! command -v python3 >/dev/null 2>&1; then
     missing="$missing python3"
 elif ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
     missing="$missing python3>=3.10"
-elif ! python3 -c 'import fontTools' 2>/dev/null; then
-    missing="$missing fontTools"
+else
+    for module in fontTools numpy scipy; do
+        python3 -c "import $module" 2>/dev/null ||
+            missing="$missing $module"
+    done
 fi
 command -v tx >/dev/null 2>&1 || missing="$missing tx"
 [ -r "$ROOT/VERSION" ] || missing="$missing VERSION"

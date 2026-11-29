@@ -126,7 +126,7 @@ def plan_features(design, rows, glyph_names, optical):
 
 
 def _shaped(mapping):
-    """Return (kind, mapping) in the form of model.Feature."""
+    """Return (kind, mapping) in the form of plan.types.Feature."""
     if any(len(inputs) > 1 for inputs in mapping):
         return "ligature", {
             inputs: outputs[0] for inputs, outputs in mapping.items()}

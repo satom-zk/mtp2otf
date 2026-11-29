@@ -27,11 +27,9 @@ def tables(plan):
              "full"), _parts(plan)),
         "features.tsv": _table(
             ("feature", "input", "output"), _features(plan, order)),
-        "kerns.tsv": _table(
-            ("left", "right", "value"),
-            [(left, right, value) for (left, right), value in sorted(
-                plan.kerns.items(),
-                key=lambda item: (order[item[0][0]], order[item[0][1]]))]),
+        "spacing.tsv": _table(
+            ("glyph", "advance", "dx"), plan.spacing.rows),
+        "fit.tsv": _table(("item", "key", "value"), _fit(plan.spacing)),
         "dictionaries.tsv": _table(
             ("dictionary", "source", "scale", "dy", "key", "value"),
             _dictionaries(plan, keys)),
@@ -66,11 +64,33 @@ def _glyphs(plan, keys):
             " ".join("%04X" % c for c in sorted(glyph.codepoints)),
             _source(glyph.source), group(glyph),
             _ratio(scale), _number(dx), _number(dy),
-            glyph.advance, glyph.italic or "", _blank(glyph.math_kern),
+            glyph.advance, glyph.italic or "", _corners(glyph.math_kern),
             _blank(glyph.top_accent),
             3 if glyph.name in plan.marks else 1,
             "yes" if glyph.name in plan.extended_shapes else "",
             keys.index(glyph.hints))
+
+
+def _corners(kerns):
+    """MathKern values as "TR -5 BR -30"."""
+    return " ".join(
+        "%s %d" % ("".join(c for c in corner if c.isupper()), kerns[corner])
+        for corner in ("TopRight", "BottomRight", "TopLeft", "BottomLeft")
+        if corner in kerns) if kerns else ""
+
+
+def _fit(report):
+    """The values the spacing fit decided (design document, 4.5)."""
+    for context, value in report.c.items():
+        yield "c", context, value
+    yield "shift", "", report.shift
+    for role, (left, right), weight in report.weights:
+        yield "weight", "%s %s %s" % (role, chr(left), chr(right)), weight
+    for codepoint, size, value in report.floor_widening:
+        yield "widening", "%04X %d" % (codepoint, size), value
+    for role, count, before, after in report.systems:
+        yield "system", role, "%d glyphs, RMS %.1f -> %.1f" % (
+            count, before, after)
 
 
 def _source(source):

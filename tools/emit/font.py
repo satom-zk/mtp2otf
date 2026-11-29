@@ -17,7 +17,7 @@ from fontTools.ttLib.tables.O_S_2f_2 import Panose
 
 from emit.cff import build_cff
 from errors import Error
-from emit.layout import build_gpos, build_gsub
+from emit.layout import build_gsub
 from emit.math import build_math
 from outline import bounds, draw
 from plan import product
@@ -156,7 +156,6 @@ def _build(plan, truetype):
         builder.setupMaxp()
         font["maxp"].maxZones = 1     # no instructions
     font["GSUB"] = build_gsub(plan, font_name, font["name"])
-    font["GPOS"] = build_gpos(plan, font_name, font.getReverseGlyphMap())
     font["GDEF"] = _gdef(plan, font_name)
     build_math(font, plan, font_name)
     _head(font, plan, truetype)

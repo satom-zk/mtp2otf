@@ -10,7 +10,7 @@ UNITS_PER_EM = 1000
 class Metrics:
     advance: int
     italic: int
-    math_kern: int | None
+    math_kern: dict | None
     top_accent: int
 
 
@@ -39,7 +39,7 @@ def source_metrics(design, sources, source, slot):
     # a bottom-right kern moves the subscript back.  The extension
     # fonts (no optical sizes) keep TeX's italic correction.
     if correction and role.script:
-        italic, math_kern = 0, -correction
+        italic, math_kern = 0, {"BottomRight": -correction}
     return Metrics(
         advance=units(box),
         italic=italic,

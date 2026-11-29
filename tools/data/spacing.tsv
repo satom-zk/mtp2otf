@@ -1,0 +1,19 @@
+parameter	value
+floor	55
+alpha	1
+systems	mi bmi mf bmf
+latin	mi bmi
+excluded_slots	46 58 59
+differential	d
+variables	x y z t s u v r w p q
+threshold	20
+weights	2 3 5 10 20 30 50 100 200 500
+shift_pairs	x:29 y:17 t:15 z:6 s:2
+shifted	mi bmi
+paren_open	0028 27EE
+paren_close	0029 27EF
+bracket_open	005B
+bracket_close	005D
+bar	007C
+floor_brackets	230A 2308
+floor_letters	f j y p

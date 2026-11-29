@@ -1,12 +1,10 @@
-"""GSUB and GPOS tables."""
+"""The GSUB table."""
 
 from fontTools.otlLib.builder import (
     buildAlternateSubstSubtable,
     buildLigatureSubstSubtable,
     buildLookup,
-    buildPairPosGlyphs,
     buildSingleSubstSubtable,
-    buildValue,
 )
 from fontTools.ttLib import newTable
 from fontTools.ttLib.tables import otTables
@@ -20,18 +18,8 @@ def build_gsub(plan, font_name, names):
     lookups, features = [], []
     for index, feature in enumerate(plan.features):
         lookups.append(buildLookup([_subtable(feature, font_name)]))
-        features.append(
-            (feature.tag, [index], _parameters(feature, names)))
-    return _table("GSUB", lookups, features)
-
-
-def build_gpos(plan, font_name, glyph_ids):
-    pairs = {
-        (font_name[left], font_name[right]):
-            (buildValue({"XAdvance": value}), None)
-        for (left, right), value in plan.kerns.items()}
-    lookup = buildLookup(buildPairPosGlyphs(pairs, glyph_ids))
-    return _table("GPOS", [lookup], [("kern", [0], None)])
+        features.append((feature.tag, index, _parameters(feature, names)))
+    return _gsub(lookups, features)
 
 
 def _subtable(feature, font_name):
@@ -75,21 +63,21 @@ def _parameters(feature, names):
     return parameters
 
 
-def _table(tag, lookups, features):
+def _gsub(lookups, features):
     """Every feature is registered for the default language of SCRIPTS."""
     features = sorted(features, key=lambda feature: feature[0])
-    table = getattr(otTables, tag)()
+    table = otTables.GSUB()
     table.Version = 0x00010000
     table.LookupList = otTables.LookupList()
     table.LookupList.Lookup = lookups
     table.FeatureList = otTables.FeatureList()
     table.FeatureList.FeatureRecord = []
-    for feature, indices, parameters in features:
+    for feature, index, parameters in features:
         record = otTables.FeatureRecord()
         record.FeatureTag = feature
         record.Feature = otTables.Feature()
         record.Feature.FeatureParams = parameters
-        record.Feature.LookupListIndex = indices
+        record.Feature.LookupListIndex = [index]
         table.FeatureList.FeatureRecord.append(record)
     table.ScriptList = otTables.ScriptList()
     table.ScriptList.ScriptRecord = []
@@ -103,6 +91,6 @@ def _table(tag, lookups, features):
         language.LookupOrder = None
         language.FeatureIndex = list(range(len(features)))
         table.ScriptList.ScriptRecord.append(record)
-    result = newTable(tag)
+    result = newTable("GSUB")
     result.table = table
     return result

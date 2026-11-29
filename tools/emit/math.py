@@ -14,8 +14,9 @@ def build_math(font, plan, font_name):
             name: glyph.top_accent for name, glyph in glyphs
             if glyph.top_accent is not None},
         mathKerns={
-            name: {"BottomRight": ([], [glyph.math_kern])}
-            for name, glyph in glyphs if glyph.math_kern is not None},
+            name: {corner: ([], [value])
+                   for corner, value in glyph.math_kern.items()}
+            for name, glyph in glyphs if glyph.math_kern},
         extendedShapes={font_name[name] for name in plan.extended_shapes},
         minConnectorOverlap=plan.min_connector_overlap,
         vertGlyphVariants=_variants(plan, font_name, "v"),

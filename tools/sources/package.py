@@ -12,7 +12,6 @@ from sources.types import FontShape, MathAccent, Package
 ARG = r"\{([^}]*)\}"
 FAMILY = re.compile(r"\\DeclareFontFamily" + ARG * 3)
 SHAPE = re.compile(r"\\DeclareFontShape" + ARG * 6)
-SYMBOL_FONT = re.compile(r"\\DeclareSymbolFont" + (ARG + r"\s*") * 4 + ARG)
 ACCENT = re.compile(
     r"\\DeclareMathAccent\{\\\w+\}\s*\{\\math\w+\}\s*" + ARG + r"\s*" + ARG
 )
@@ -101,10 +100,6 @@ def read_package(sty: str | Path, fds=()) -> Package:
         for encoding, family, series, shape, spec, code in SHAPE.findall(both)
     )
 
-    symbol_fonts = {}
-    for name, *font in SYMBOL_FONT.findall(text):
-        symbol_fonts.setdefault(name, tuple(font))
-
     accents = tuple(
         MathAccent(family.strip(), _number(slot))
         for family, slot in ACCENT.findall(text)
@@ -132,7 +127,6 @@ def read_package(sty: str | Path, fds=()) -> Package:
         family_skewchars=family_skewchars,
         shapes=shapes,
         accents=accents,
-        symbol_fonts=symbol_fonts,
         commands=commands,
         vdots_step=Fraction(vdots[1]) if vdots else None,
         ddots_raises=raises,

@@ -92,6 +92,30 @@ class FeatureName:
 
 
 @dataclass(frozen=True)
+class Spacing:
+    """The rules of the spacing (design document, section 4.5)."""
+
+    floor: int              # least ink gap next to a delimiter
+    alpha: int              # weight of a change next to a delimiter
+    systems: tuple          # roles whose kerns are fitted, in order
+    latin: tuple            # roles whose Latin letters are fitted first
+    excluded_slots: frozenset
+    differential: str       # the letter of the differential d
+    variables: tuple        # letters that follow d as variables
+    threshold: int
+    weights: tuple          # weights tried for the differential pairs
+    shift_pairs: tuple      # of (letter, weight): upright d before them
+    shifted: tuple          # roles whose outlines take the common move
+    paren_open: tuple       # code points
+    paren_close: tuple
+    bracket_open: tuple
+    bracket_close: tuple
+    bar: tuple
+    floor_brackets: tuple   # opening floor and ceiling
+    floor_letters: tuple
+
+
+@dataclass(frozen=True)
 class Design:
     roles: dict             # name -> Role
     slots: tuple            # of SlotGlyph
@@ -104,6 +128,7 @@ class Design:
     stretch: tuple          # of StretchItem, in order within each root
     feature_names: dict     # feature -> FeatureName
     series: dict            # root of a stretch series -> Series
+    spacing: Spacing
 
     def role_of(self, source):
         """The role a source file belongs to."""

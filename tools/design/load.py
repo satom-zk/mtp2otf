@@ -13,6 +13,7 @@ from design.types import (
     Role,
     Series,
     SlotGlyph,
+    Spacing,
     StretchItem,
     Substitution,
 )
@@ -32,6 +33,7 @@ COLUMNS = {
     "stretch.tsv": ("root", "axis", "kind", "glyph"),
     "feature_names.tsv": ("feature", "name", "description", "options"),
     "series.tsv": ("root", "bottom", "connector_cap", "measure"),
+    "spacing.tsv": ("parameter", "value"),
 }
 
 DECLARATION = re.compile(r"\\\w+@?|\w+/\w+/\w+/\w+")
@@ -132,7 +134,75 @@ def load_design(directory=DATA):
         series=_series(_Table(directory, "series.tsv"), stretch, known),
         feature_names=_feature_names(
             _Table(directory, "feature_names.tsv")),
+        spacing=_spacing(_Table(directory, "spacing.tsv"), roles),
     )
+
+
+LETTER = re.compile(r"[A-Za-z]")
+
+
+def _spacing(table, roles):
+    """The parameters of the spacing (design document, section 4.5)."""
+    values = {}
+    for name, value in table:
+        if name in values:
+            table.fail("repeated parameter %r" % name)
+        values[name] = (value, table.line)
+
+    def get(name):
+        if name not in values:
+            table.fail("missing parameter %r" % name)
+        table.line = values[name][1]
+        return values[name][0]
+
+    def letters(name):
+        words = get(name).split()
+        for word in words:
+            if not LETTER.fullmatch(word):
+                table.fail("not a letter: %r" % word)
+        return tuple(words)
+
+    def role_names(name):
+        words = tuple(get(name).split())
+        for word in words:
+            if word not in roles:
+                table.fail("unknown role %r" % word)
+        return words
+
+    def pair(word):
+        letter, _, weight = word.partition(":")
+        if not LETTER.fullmatch(letter):
+            table.fail("not a letter: %r" % letter)
+        return letter, table.number(weight)
+
+    spacing = Spacing(
+        floor=table.number(get("floor")),
+        alpha=table.number(get("alpha")),
+        systems=role_names("systems"),
+        latin=role_names("latin"),
+        excluded_slots=frozenset(
+            table.number(word) for word in get("excluded_slots").split()),
+        differential=letters("differential")[0],
+        variables=letters("variables"),
+        threshold=table.number(get("threshold")),
+        weights=tuple(table.number(w) for w in get("weights").split()),
+        shift_pairs=tuple(pair(w) for w in get("shift_pairs").split()),
+        shifted=role_names("shifted"),
+        paren_open=table.codepoints(get("paren_open")),
+        paren_close=table.codepoints(get("paren_close")),
+        bracket_open=table.codepoints(get("bracket_open")),
+        bracket_close=table.codepoints(get("bracket_close")),
+        bar=table.codepoints(get("bar")),
+        floor_brackets=table.codepoints(get("floor_brackets")),
+        floor_letters=letters("floor_letters"),
+    )
+    if set(values) != set(Spacing.__dataclass_fields__):
+        table.fail("unknown parameters %s" % " ".join(
+            sorted(set(values) - set(Spacing.__dataclass_fields__))))
+    if not set(spacing.latin) <= set(spacing.shifted) <= set(spacing.systems):
+        table.fail("shifted roles must include the latin roles and be "
+                   "fitted systems")
+    return spacing
 
 
 class _Known:

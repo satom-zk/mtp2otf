@@ -83,6 +83,8 @@ def _log(plan, names, package_paths, donor, outputs):
         "date %s" % time.strftime("%Y-%m-%d %H:%M:%S %z"),
         "python %s" % sys.version.split()[0],
         "fonttools %s" % _fonttools_version(),
+        "numpy %s" % _module_version("numpy"),
+        "scipy %s" % _module_version("scipy"),
         "tx %s" % _tx_version(),
         "",
         "inputs (sha256)",
@@ -96,7 +98,8 @@ def _log(plan, names, package_paths, donor, outputs):
         "  code points %d" % sum(len(g.codepoints) for g in plan.glyphs),
         "  features %s" % " ".join(f.tag for f in plan.features),
         "  stretch constructions %d" % len(plan.constructions),
-        "  kerning pairs %d" % len(plan.kerns),
+        "  spacing shift %d, glyphs %d" % (
+            plan.spacing.shift, len(plan.spacing.rows)),
         "  hint dictionaries %d" % (len(plan.hints) + 1),
         "  groups %s" % " ".join(
             "%s %d" % item for item in sorted(groups.items())),
@@ -110,6 +113,10 @@ def _log(plan, names, package_paths, donor, outputs):
 def _fonttools_version():
     import fontTools
     return fontTools.version
+
+
+def _module_version(name):
+    return __import__(name).__version__
 
 
 def _tx_version():

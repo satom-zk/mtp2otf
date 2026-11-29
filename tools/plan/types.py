@@ -16,10 +16,12 @@ class Glyph:
     program: tuple | None = None
     hints: object = None        # key of Plan.hints
     # (source file, slot) of a glyph that keeps the slot's box (and so
-    # its kerns); None for glyphs scaled or moved from it.
+    # its spacing, section 4.5), ("constructed", rule, size) of a
+    # constructed glyph; None for glyphs scaled or moved from either.
     origin: tuple | None = None
     italic: int = 0             # MATH italics correction
-    math_kern: int | None = None    # bottom-right MathKern, one value
+    # MathKern: corner ("TopRight", ...) -> one value for all heights
+    math_kern: dict | None = None
     top_accent: int | None = None
     # What the outline was made from, for the build's tables:
     # (source file, slot), ("donor", code point) or ("constructed",
@@ -73,7 +75,7 @@ class Plan:
     glyphs: tuple           # of Glyph, in glyph order
     hints: dict             # key -> hinting dictionary
     features: tuple         # of Feature, in order of application
-    kerns: dict             # (left glyph, right glyph) -> adjustment
+    spacing: object         # plan.spacing.apply.Report
     constructions: tuple    # of Construction
     extended_shapes: frozenset
     constants: dict         # MATH constant -> value

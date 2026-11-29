@@ -81,7 +81,6 @@ class Package:
     shapes: tuple  # FontShape, in declaration order
     accents: tuple  # MathAccent, in declaration order
     # name -> (encoding, family, series, shape)
-    symbol_fonts: dict = field(default_factory=dict)
     # \\command -> (file, scale) of fonts loaded by \\font
     commands: dict = field(default_factory=dict)
     vdots_step: Fraction | None = None      # points
