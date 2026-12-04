@@ -43,6 +43,8 @@ Files
                              table before writing), emit/ (writing
                              the fonts).
   tools/data/                Design data (tab-separated tables).
+  doc/mtp2otf.pdf            Documentation (Source: mtp2otf.tex)
+  doc/test-*                 Samples for LuaLatex and Word.
   LICENSE                    0BSD for project code and documentation.
   VERSION                    Version number.
 

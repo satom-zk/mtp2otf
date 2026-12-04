@@ -1,0 +1,630 @@
+% mtp2otf.tex: documentation of mtp2otf 2.0.
+%
+% Build the fonts first (../build.sh), then run, in this directory,
+%
+%   lualatex mtp2otf.tex   (twice)
+
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmainfont{Nimbus Roman}
+\setmonofont{Nimbus Mono PS}
+\setmathfont{MTPro2Math.otf}[Path=../out/]
+\setoperatorfont{\symup}
+% Versions used only to print the default and alternate forms side by
+% side.  A user's document selects its features once with \setmathfont.
+\newcommand\featureversion[2]{%
+  \setmathfont{MTPro2Math.otf}[Path=../out/,version=#1,RawFeature={#2}]}
+\featureversion{cvA}{+cv01}
+\featureversion{cvB}{+cv02}
+\featureversion{cvC}{+cv03}
+\featureversion{cvD}{+cv04}
+\featureversion{cvE}{+cv05}
+\featureversion{cvF}{+cv06}
+\featureversion{cvG}{+cv07}
+\featureversion{cvH}{+cv08}
+\featureversion{cvIa}{cv09=1}
+\featureversion{cvIb}{cv09=2}
+\featureversion{cvJ}{+cv10}
+\featureversion{cvK}{+cv11}
+\featureversion{cvLa}{cv12=1}
+\featureversion{cvLb}{cv12=2}
+\featureversion{cvMa}{cv13=1}
+\featureversion{cvMb}{cv13=2}
+\featureversion{cvN}{+cv14}
+\featureversion{cvO}{+cv15}
+\featureversion{cvP}{+cv16}
+\featureversion{cvQ}{+cv17}
+\featureversion{cvR}{+cv18}
+\featureversion{cvS}{+cv19}
+\featureversion{ssA}{+ss01}
+\featureversion{ssB}{+ss02}
+\featureversion{ssC}{+ss03}
+\featureversion{ssAB}{+ss01,+ss02}
+\featureversion{ssD}{+ss04}
+\featureversion{ssE}{+ss05}
+\featureversion{ssF}{+ss06}
+\featureversion{ssEF}{+ss05,+ss06}
+\featureversion{ssG}{+ss07}
+\featureversion{ssH}{+ss08}
+\featureversion{ssI}{+ss09}
+\featureversion{ssJ}{+ss10}
+\usepackage{booktabs,array,longtable,enumitem}
+\usepackage[hidelinks,pdftitle={mtp2otf 2.0}]{hyperref}
+
+\setlist{nosep,leftmargin=*}
+\setlength\parindent{0pt}
+\setlength\parskip{4pt plus 1pt}
+\setlength\emergencystretch{2em}
+\renewcommand\arraystretch{1.2}
+
+\newcommand\file[1]{\texttt{#1}}
+\NewDocumentCommand\code{v}{\texttt{#1}}
+\newcommand\sample[2]{\begingroup\mathversion{#1}$#2$\endgroup}
+% U+00AE has no unicode-math command; address the math family directly.
+\newcommand\registeredmark{\Umathchar 0 \symoperators "00AE\relax}
+\newcommand\matrixsample{\left(\begin{matrix}
+  2&-1&0&0\\ -1&2&-1&0\\ 0&-1&2&-1\\ 0&0&-1&2\end{matrix}\right)}
+\newcommand\tentfunction{\Lambda(x)=\left\{\begin{aligned}
+  1+x,&\quad -1\leq x<0,\\
+  1-x,&\quad 0\leq x\leq1,\\
+  0,&\quad \text{otherwise}\end{aligned}\right.}
+\newcommand\smallbrace{\left\{\frac{1}{n}:n\in\symbb{N}\right\}}
+\newcommand\bracepair{\overbrace{a+b}^{s}\;\underbrace{x+y}_{t}}
+
+\title{mtp2otf 2.0\\[2pt]\large MathTime Professional~2 as OpenType MATH}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ======================================================================
+\section{Introduction}
+
+mtp2otf converts the MathTime\texttrademark\ Professional~2 (MTPro2)
+Type~1 fonts and their \TeX\ metrics to an OpenType MATH font. It keeps
+the original glyphs, including the optical sizes for scripts, and adds
+the positioning data used by Unicode math engines. mtp2otf does not
+contain the MTPro2 fonts: users build the fonts from their own copy of
+the originals.
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+Edition & Input & OpenType (CFF) & TrueType \\
+\midrule
+Full & MTPro2 (Complete) & \file{MTPro2Math.otf} & \file{MTPro2Math.ttf} \\
+Lite & MTPro2 Lite & \file{MTPro2MathLite.otf} & \file{MTPro2MathLite.ttf} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The fonts can be used with engines that support OpenType MATH, such as
+Lua\LaTeX, Xe\LaTeX, Con\TeX t, Typst and Microsoft Word. Full and Lite
+have different family names, so both can be installed at the same time.
+
+No dedicated package is needed: glyphs are selected by Unicode
+characters and OpenType features. The commands of \file{mtpro2.sty} are
+not provided. MTPro2 has no upright roman, so upright Latin letters and
+some symbols are taken from a roman font chosen at build time (the
+\emph{donor}; Nimbus Roman by default).
+
+Version 2.0 drops pair kerning (GPOS) and builds the spacing into the
+advance width and outline position of each glyph. The spacing is the
+same in every engine. In exchange, it does not match the original
+spacing exactly (Section~\ref{sec:differences}).
+
+% ======================================================================
+\section{Building the fonts}\label{sec:build}
+
+\subsection*{Requirements}
+
+A POSIX shell, Python 3.10 or later with fontTools, NumPy and SciPy, and
+\code{tx} from the Adobe Font Development Kit for OpenType (AFDKO). The
+commands must be found on \code{PATH}. Debian installs \code{tx} in
+\file{/usr/libexec/afdko}, so run, for example,
+\begin{verbatim}
+PATH="/usr/libexec/afdko:$PATH" ./build.sh
+\end{verbatim}
+
+\subsection*{Inputs}
+
+Create two directories beside \file{build.sh} and put the following in
+them.
+\begin{description}
+\item[\file{mtpro2/}] \file{mtpro2.sty} and the MTPro2 PFB and TFM
+  files. Full also needs \file{umt2ms.fd}, \file{umt2mf.fd}, \file{umt2bb.fd}
+  and \file{umt2hrb.fd}.
+\item[\file{donor/}] \file{NimbusRoman-Regular.otf} from Artifex
+  \code{urw-base35}. Not needed when another donor is given with
+  \code{-d}.
+\end{description}
+
+The donor must be a static (not variable), upright, proportional font
+with a weight of at least 300 and below 600. It must also have outlines
+for all the characters listed in \file{tools/data/donor.tsv} (262
+glyphs). Both OpenType (CFF) and TrueType fonts are accepted. Besides
+Nimbus Roman, TeX Gyre Termes, URW Times (\code{ztm}) and Monotype Times
+New Roman have been tried.
+
+The sources were checked with \file{mtpro2.sty} 2009/4/27 v2.3 and its
+font definition files 2009/1/30 v2.2. Other releases have not been
+checked.
+
+\subsection*{Running}
+
+\begin{verbatim}
+./build.sh              build Full
+./build.sh -l           build Lite
+./build.sh -d FILE      use FILE as the donor
+./build.sh -h           show usage
+./build.sh -V           show the version
+\end{verbatim}
+The long forms (\code{--lite}, \code{--donor FILE},
+\code{--donor=FILE}, \code{--help}, \code{--version}) can also be used.
+A relative donor path is read from the current directory.
+
+The build first checks that every file, glyph and value it uses is
+present. If anything is missing, it lists what is missing and stops; it
+never makes a partial font. It prints nothing when it succeeds. The exit
+status is 0 on success, 1 for a problem with the inputs or the
+environment and 2 for a usage error.
+
+\subsection*{Output}
+
+The fonts are written to \file{out/}. The build also writes, to
+\file{build/full/} or \file{build/lite/}, \file{build.log}, which
+records the inputs and outputs, and tab-separated tables of the values
+the build computed (MATH constants, glyph metrics, stretch
+constructions, features, spacing and hint dictionaries). The font date
+is the time in the environment variable \code{SOURCE\_DATE\_EPOCH} if
+it is set, and the build time otherwise. The same inputs, tools and date
+give the same fonts.
+
+% ======================================================================
+\section{Using the fonts}\label{sec:use}
+
+\subsection*{Lua\LaTeX}
+
+Select the font as the math font with \code{unicode-math}:
+\begin{verbatim}
+\usepackage{unicode-math}
+\setmathfont{MTPro2Math.otf}
+\end{verbatim}
+For Lite, give \file{MTPro2MathLite.otf}. The samples in this document
+are set with Full. If the font is not installed, give its location with
+\code{Path} (for example \code{[Path=../out/]}).
+
+To use upright letters of the math font also for function names such
+as \code{\sin}, add
+\begin{verbatim}
+\setoperatorfont{\symup}
+\end{verbatim}
+
+Features (Section~\ref{sec:features}) are selected for the whole
+document with \code{RawFeature} of \code{\setmathfont}. A feature with
+choices is given the number of the choice:
+\begin{verbatim}
+\setmathfont{MTPro2Math.otf}[RawFeature={+cv01,+ss07,cv09=2}]
+\end{verbatim}
+
+\subsection*{Microsoft Word}\label{sec:word}
+
+Install the TrueType font and select it as the math font, as described
+in Word's documentation. It appears in Word as \code{MTPro2 Math} or
+\code{MTPro2 Math Lite}. Do not use the OpenType (CFF) font in Word on
+Windows: the drawing area it declares to Windows is so large that Word
+fails, for example when saving to PDF. Whether the OpenType (CFF) font
+works in Word on macOS has not been tested; reports of any results
+would be welcome.
+
+Word cannot select features, so equations use the default glyphs. For
+this reason the default braces are the morphed design, whose growth is
+the smoothest.
+
+\subsection*{Samples}
+
+\file{test-luatex-mtp2otf.tex} (Lua\LaTeX) and \file{test-word-mtp2otf.docx}
+(Word) contain the same formulas. Typeset or open them after building
+the fonts to see the result in each engine.
+
+% ======================================================================
+\section{Alphabets and symbols}\label{sec:alphabets}
+
+This section shows the default glyphs. The alternate forms are collected
+in Section~\ref{sec:features}.
+
+\subsection*{Mathematical alphabets}
+
+Ordinary letters are mathematical italic. Alphabets are selected with
+the commands of \code{unicode-math}. These commands use the math font,
+not the text font of the document.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Command & Sample & Edition \\
+\midrule
+\code{\symup} & $\symup{ABGMXYZabcxyz\;\alpha\beta\Gamma\Omega}$ & Full, Lite \\
+\code{\symit} & $\symit{ABGMXYZabcxyz\;\alpha\beta\Gamma\Omega}$ & Full, Lite \\
+\code{\symbfup} & $\symbfup{ABGMXYZabcxyz\;\alpha\beta\Gamma\Omega}$ & Full, Lite \\
+\code{\symbfit} & $\symbfit{ABGMXYZabcxyz\;\alpha\beta\Gamma\Omega}$ & Full \\
+\code{\symscr} & $\symscr{ABCGILQSYZrz}$ & Full \\
+\code{\symbfscr} & $\symbfscr{ABCGILQSYZrz}$ & Full \\
+\code{\symfrak} & $\symfrak{ABGIRYabxy}$ & Full \\
+\code{\symbffrak} & $\symbffrak{ABGIRYabxy}$ & Full \\
+\code{\symbb} & $\symbb{ABGMXYZ\;abcxyz\;0123}$ & Full \\
+\bottomrule
+\end{tabular}
+\end{center}
+In Lite, \code{\symbfup} has only Latin letters and digits, not Greek.
+
+Four blackboard bold Greek letters and five blackboard bold italic
+letters are entered at their fixed Unicode code points (Full):
+\[
+  \BbbGamma\;\BbbPi\;\Bbbgamma\;\Bbbpi\qquad
+  \mitBbbD\;\mitBbbd\;\mitBbbe\;\mitBbbi\;\mitBbbj
+\]
+
+Upright Latin letters, including accented letters such as é, come from
+the donor. In math, select them with \code{\symup{é}}. Characters
+without a math command can be entered as
+\code{\Umathchar 0 \symoperators "00E9\relax}.
+
+Use these math-font commands for letters in scripts as well. Commands
+that select the text font, such as \code{\mathrm}, may use another font,
+and then the script-positioning data of this font is not used.
+
+\subsection*{Large operators}
+
+Large operators have a text and a display design, chosen automatically
+by the math style. \code{\limits} and \code{\nolimits} change the
+placement of the limits.
+\[
+  \textstyle\sum_{k=1}^{n}a_k\quad\int_0^1 f(x)\,dx
+  \qquad\displaystyle\sum_{k=1}^{n}a_k\quad\int_0^1 f(x)\,dx
+  \qquad\bigcap_{i=1}^{n}A_i\quad\bigotimes_{i=1}^{n}V_i\quad\oint_C\vec{F}\cdot d\vec{r}
+\]
+Large operators also have four larger designs. The commands of the
+original for extra-large operators are not provided. In Lua\LaTeX,
+requesting a size with \code{\Umathoperatorsize} selects a design of at
+least that size. The value is the requested size, not a scale factor,
+and the glyph is not stretched continuously.
+\begin{verbatim}
+\begingroup
+\Umathoperatorsize\displaystyle=3em
+\[ \int_0^1 \frac{1}{1+\frac{x}{1+x^2}}\,dx \]
+\endgroup
+\end{verbatim}
+\begin{center}
+\begin{tabular}{@{}cc@{}}
+Ordinary display & \code{3em} requested \\[10pt]
+$\displaystyle\int_0^1\frac{1}{1+\frac{x}{1+x^2}}\,dx$
+& \begingroup\Umathoperatorsize\displaystyle=3em
+  $\displaystyle\int_0^1\frac{1}{1+\frac{x}{1+x^2}}\,dx$\endgroup \\
+\end{tabular}
+\end{center}
+Within the group, the setting also applies to the other display
+operators, such as \code{\sum} and \code{\prod}.
+
+\subsection*{Scripts, fractions and radicals}
+
+Scripts use the original script-size optical designs automatically.
+\[
+  x+\alpha\qquad 2^{x+\alpha}\qquad 2^{2^{x+\alpha}}\qquad
+  \sqrt{\frac{a^2+b^2}{c^2+d^2}}\qquad\sqrt[3]{x+y}
+\]
+
+\subsection*{Delimiters}
+
+\code{\left} and \code{\right} fit delimiters to the size of the
+formula. Delimiters grow through the original sizes and then are
+assembled from pieces. In scripts, as in the original, they grow from
+the script-size designs.
+\[
+  \matrixsample\qquad\smallbrace\qquad
+  2^{\left(\frac{a}{b}\right)}
+\]
+\[
+  \tentfunction
+\]
+The default braces are the morphed design, which approaches the
+assembled shape as it grows. This differs on purpose from the default of
+the original \file{mtpro2.sty} (Curly; see Section~\ref{sec:word}).
+
+\subsection*{Accents and horizontal brackets}
+
+Use fixed accents on letters and wide accents on formulas.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\code{\hat{x}, \widehat{ABC}} & $\hat{x}\quad\widehat{ABC}$\\
+\code{\tilde{x}, \widetilde{ABC}} & $\tilde{x}\quad\widetilde{ABC}$\\
+\code{\check{x}, \widecheck{ABC}} & $\check{x}\quad\widecheck{ABC}$\\
+\code{\bar{M}, \wideoverbar{M+N}} & $\bar{M}\quad\wideoverbar{M+N}$\\
+\code{\vec{v}, \overrightarrow{AB}, \overleftarrow{AB}} &
+  $\vec{v}\quad\overrightarrow{AB}\quad\overleftarrow{AB}$\\
+\code{\dot{x}, \ddot{x}, \hat{i}} & $\dot{x}\quad\ddot{x}\quad\hat{i}$\\
+\end{tabular}
+\end{center}
+Horizontal brackets and braces stretch to cover their contents.
+\begin{verbatim}
+\overparen{AB} \quad \overbrace{a+b}^{s} \; \underbrace{x+y}_{t}
+\end{verbatim}
+\[
+  \overparen{AB}\quad\bracepair
+\]
+\code{\bar} and \code{\overbar} select a fixed accent and
+\code{\wideoverbar} a stretching accent. \code{\overline} draws a rule.
+
+\subsection*{Relations and other symbols}
+
+\[
+  \leq\;\geq\;\subseteq\;\supseteq\;\subsetneq\;\lneqq\;\nleq\;\nsubseteq\;
+  \sim\;\approx\;\propto\;\mid\;\parallel\qquad
+  \ell\;\partial\;\nabla\;\infty\;\emptyset\;\hbar\;\dagger\;\ddagger\;
+  \spadesuit\;\clubsuit
+\]
+
+The fonts do not include sans-serif or monospace math alphabets, a bold
+version of the symbols, or a compatibility package for the commands of
+MTPro2.
+
+% ======================================================================
+\section{Features}\label{sec:features}
+
+Features select alternate forms of single characters (cv) and of groups
+of characters (ss). All are off by default; Section~\ref{sec:use} shows
+how to select them. A mark in the Lite column means the feature is also
+available in Lite. The bold forms of \code{cv01}--\code{cv04} exist only
+in Full.
+
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{13em}lll@{}}
+\toprule
+Tag & Description & Default & Selected & Lite \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{cv01} & Swash z &
+  $z\;\symbfit{z}$ & \sample{cvA}{z\;\symbfit{z}} & $\circ$ \\
+\code{cv02} & Alternate $\beta$ &
+  $\symup{\beta}\;\symit{\beta}\;\symbfup{\beta}\;\symbfit{\beta}$ &
+  \sample{cvB}{\symup{\beta}\;\symit{\beta}\;\symbfup{\beta}\;\symbfit{\beta}} & $\circ$ \\
+\code{cv03} & Alternate $\delta$ &
+  $\symup{\delta}\;\symit{\delta}\;\symbfup{\delta}\;\symbfit{\delta}$ &
+  \sample{cvC}{\symup{\delta}\;\symit{\delta}\;\symbfup{\delta}\;\symbfit{\delta}} & $\circ$ \\
+\code{cv04} & Alternate $\hbar$ (\code{\hbar} and \code{\hslash} are the
+  same character) &
+  $\hbar$ & \sample{cvD}{\hbar} & $\circ$ \\
+\code{cv05} & Alternate $\wedge$ (three optical sizes and the large
+  operator) &
+  $p\wedge q\;\displaystyle\bigwedge_{i=1}^{n}P_i$ &
+  \sample{cvE}{p\wedge q\;\displaystyle\bigwedge_{i=1}^{n}P_i} & $\circ$ \\
+\code{cv06} & Straight braces (overrides \code{cv08}) &
+  $\displaystyle\smallbrace$ & \sample{cvF}{\displaystyle\smallbrace} & $\circ$ \\
+\code{cv07} & Additional large parentheses &
+  $\matrixsample$ & \sample{cvG}{\matrixsample} & $\circ$ \\
+\code{cv08} & Curly braces and their additional large sizes &
+  $\displaystyle\smallbrace$ & \sample{cvH}{\displaystyle\smallbrace} & $\circ$ \\
+\code{cv09=1} & Plain horizontal braces &
+  $\bracepair$ & \sample{cvIa}{\bracepair} & $\circ$ \\
+\code{cv09=2} & Curly horizontal braces &
+  $\bracepair$ & \sample{cvIb}{\bracepair} & $\circ$ \\
+\code{cv10} & Alternate proper inclusions &
+  $\subsetneq\;\supsetneq\;\subsetneqq\;\supsetneqq$ &
+  \sample{cvJ}{\subsetneq\;\supsetneq\;\subsetneqq\;\supsetneqq} & \\
+\code{cv11} & Alternate $\lneqq$ $\gneqq$ &
+  $\lneqq\;\gneqq$ & \sample{cvK}{\lneqq\;\gneqq} & \\
+\code{cv12=1} & Negated comparisons with a slanted equality &
+  $\nleq\;\ngeq$ & \sample{cvLa}{\nleq\;\ngeq} & \\
+\code{cv12=2} & Negated comparisons with a double equality &
+  $\nleq\;\ngeq$ & \sample{cvLb}{\nleq\;\ngeq} & \\
+\code{cv13=1} & AMS alternate negated inclusions &
+  $\nsubseteq\;\nsupseteq$ & \sample{cvMa}{\nsubseteq\;\nsupseteq} & \\
+\code{cv13=2} & Negated inclusions with a double equality &
+  $\nsubseteq\;\nsupseteq$ & \sample{cvMb}{\nsubseteq\;\nsupseteq} & \\
+\code{cv14} & Alternate $\nsim$ &
+  $a\nsim b$ & \sample{cvN}{a\nsim b} & \\
+\code{cv15} & Alternate $\propto$ &
+  $\propto$ & \sample{cvO}{\propto} & \\
+\code{cv16} & Smaller $\smile$ $\frown$ &
+  $\smile\;\frown$ & \sample{cvP}{\smile\;\frown} & \\
+\code{cv17} & Alternate $\emptyset$ (\code{\emptyset} and
+  \code{\varnothing} are the same character) &
+  $\emptyset$ & \sample{cvQ}{\emptyset} & \\
+\code{cv18} & AMS $\mathyen$ (\code{\mathyen}) &
+  $\mathyen$ & \sample{cvR}{\mathyen} & \\
+\code{cv19} & AMS $\registeredmark$ (U+00AE) &
+  $\registeredmark$ & \sample{cvS}{\registeredmark} & \\
+\midrule
+\code{ss01} & Curly Script &
+  $\symscr{CGILQSYZrz}$ & \sample{ssA}{\symscr{CGILQSYZrz}} & \\
+\code{ss02} & Script alternates &
+  $\symscr{CGILQSYZrz}$ & \sample{ssB}{\symscr{CGILQSYZrz}} & \\
+ & (bold Script) &
+  $\symbfscr{CGILQSYZrz}$ & \sample{ssB}{\symbfscr{CGILQSYZrz}} & \\
+\code{ss01,ss02} & Curly Script with its alternates &
+  $\symscr{CGILQSYZrz}$ & \sample{ssAB}{\symscr{CGILQSYZrz}} & \\
+\code{ss03} & Curly Script alternates (overrides \code{ss01} and
+  \code{ss02}) &
+  $\symscr{CGILQSYZrz}$ & \sample{ssC}{\symscr{CGILQSYZrz}} & \\
+\code{ss04} & Fraktur alternates &
+  $\symfrak{IRYxy}\;\symbffrak{IRYxy}$ &
+  \sample{ssD}{\symfrak{IRYxy}\;\symbffrak{IRYxy}} & \\
+\code{ss05} & Heavy blackboard bold &
+  $\symbb{ABGMXYZ\;abc\;0123}$ & \sample{ssE}{\symbb{ABGMXYZ\;abc\;0123}} & \\
+\code{ss06} & Holey blackboard bold &
+  $\symbb{ABGMXYZ\;abc\;0123}$ & \sample{ssF}{\symbb{ABGMXYZ\;abc\;0123}} & \\
+ & (Greek and italic) &
+  $\BbbGamma\;\Bbbpi\;\mitBbbD\;\mitBbbd$ &
+  \sample{ssF}{\BbbGamma\;\Bbbpi\;\mitBbbD\;\mitBbbd} & \\
+\code{ss05,ss06} & Heavy holey blackboard bold &
+  $\symbb{ABGMXYZ\;abc\;0123}$ & \sample{ssEF}{\symbb{ABGMXYZ\;abc\;0123}} & \\
+\code{ss07} & Slanted sum, product and coproduct &
+  $\displaystyle\sum_{k=1}^{n}a_k\;\prod_{k=1}^{n}b_k\;\coprod_{i\in I}X_i$ &
+  \sample{ssG}{\displaystyle\sum_{k=1}^{n}a_k\;\prod_{k=1}^{n}b_k\;\coprod_{i\in I}X_i} & $\circ$ \\
+\code{ss08} & Relations with a short bar &
+  $\mid\;\nmid\;\parallel\;\nparallel$ &
+  \sample{ssH}{\mid\;\nmid\;\parallel\;\nparallel} & \\
+\code{ss09} & Thick $\sim$ $\approx$ &
+  $\sim\;\approx$ & \sample{ssI}{\sim\;\approx} & \\
+\code{ss10} & Shaded $\spadesuit$ $\clubsuit$ &
+  $\spadesuit\;\clubsuit$ & \sample{ssJ}{\spadesuit\;\clubsuit} & $\circ$ \\
+\end{longtable}
+
+Features can be combined. Features that do not interact work
+independently: for example, \code{cv02} changes only $\beta$ and
+\code{cv03} only $\delta$, and \code{cv12} and \code{cv13} take separate
+choices. Two combinations have a fixed precedence: \code{ss03} overrides
+\code{ss01} and \code{ss02}, and \code{cv06} overrides \code{cv08}.
+
+\code{ss01}--\code{ss03} apply to regular Script; bold Script has only
+the alternates of \code{ss02}. \code{ss08} does not change the bar of
+delimiters such as \code{\left|x\right|}. \code{cv05} and \code{ss07}
+change the design of every size of the large operator, and
+\code{cv06}--\code{cv08} change the series of delimiter sizes. In both
+cases the engine chooses the size from the formula.
+
+% ======================================================================
+\section{Differences from the original and limitations}\label{sec:differences}
+
+The fonts follow the Type~1 fonts and \file{mtpro2.sty} as far as
+OpenType MATH can express them. They differ from the originals set with
+pdf\LaTeX\ in the following points.
+
+\subsection*{Spacing}
+\begin{itemize}
+\item The spacing approximates the original pair kerns by values for
+  each glyph and does not match the original exactly. Pairs with a large
+  negative kern in the original (VA, Wj and so on) are more open than in
+  the original.
+\item The period and comma are unchanged. The spacing of decimal numbers
+  (3.14 and so on) was given priority, so f. and f, are more open than in
+  the original.
+\item Space was added inside parentheses and brackets so that letters do
+  not come too close to them. $(x)$ looks more open than in the
+  original.
+\item Some pairs touch when an italic letter follows an upright Latin
+  letter with no space between them. They do not touch when a space is
+  inserted as is customary, as with function names and units.
+\end{itemize}
+
+\subsection*{Scripts and limits}
+\begin{itemize}
+\item OpenType MATH has fewer script-position values than \TeX. Display
+  superscripts, and subscripts without a superscript, are lower than in
+  the original.
+\item The limits of display operators such as \code{\sum} and
+  \code{\prod} are closer to the operator than in the original.
+\end{itemize}
+
+\subsection*{Math axis and accents}
+\begin{itemize}
+\item There is a single math axis, common to all sizes. In script sizes,
+  fraction rules and the centres of delimiters are slightly lower than
+  minus and equals signs.
+\item In script sizes, accents over letters lower than the x-height are
+  placed lower than in the original. Accents are raised according to the
+  outline of the letter rather than its \TeX\ box, so over letters whose
+  outline exceeds the box, such as italic A, they are placed higher than
+  in the original.
+\item Wide accents grow from the fixed accents, so the fixed glyph is
+  used over narrow formulas. In scripts they shrink by the script ratio.
+\end{itemize}
+
+\subsection*{Delimiters}
+\begin{itemize}
+\item Some delimiters differ slightly in size. The parentheses of
+  \code{\dbinom} are one size smaller than in the original. The
+  parentheses of stacked fractions (assembled), vertical bars,
+  fixed-size parentheses and radicals differ slightly from the original.
+\end{itemize}
+
+\subsection*{Engines}
+\begin{itemize}
+\item Lua\LaTeX: the corner kerns of scripts are not scaled, so scripts
+  are slightly farther away. Some subscripts do not use the lower right
+  corner kern. Using an ordinary letter as an operator changes its
+  position, and a narrow subscript may change the width of the box of
+  the formula.
+\item Xe\LaTeX: when a letter has both a superscript and a subscript,
+  the corner kern of the superscript is not used, so the superscript
+  comes closer to the letter.
+\item Word: do not use the OpenType (CFF) font on Windows
+  (Section~\ref{sec:word}). The drawing area the TrueType font declares
+  to Windows does not cover the largest glyphs. With a fixed line height,
+  the bottom of glyphs has been cut off in some cases.
+\end{itemize}
+
+% ======================================================================
+\section{How the fonts are made}
+
+The outlines and hints of the original Type~1 fonts are copied
+unchanged, and the advance widths, accent positions, MATH constants and
+stretch constructions are computed from the TFM files and
+\file{mtpro2.sty}. The spacing is computed as values for each glyph by
+least squares, with the TFM kerns as targets and a lower limit on the
+space next to delimiters as a constraint. The build writes the computed
+values to the tables in \file{build/}; the design data, such as the
+mapping of glyphs, is in \file{tools/data/}, and the converter is in
+\file{tools/}.
+
+% ======================================================================
+\section{Release history}
+
+\begin{description}[font=\normalfont,leftmargin=3.3em,labelwidth=2.8em,labelsep=.5em]
+\item[v1.0] Initial release.
+\item[v1.1] Added large glyphs, missing mathematical alphabets, and
+  character-variant access.
+\item[v1.2] Corrected TFM kern interpretation and removed supplemental
+  Word-oriented spacing adjustments, improving LuaLaTeX output.
+\item[v1.3] Revised MATH constants and prime conversion against the
+  original sources, and reorganized the build tools.
+\item[v1.4] Revised Unicode mappings and standard input routes,
+  reorganized character variants, and separated ordinary delimiter
+  growth from optional large ready-made forms. Removed unused
+  private-use entries.
+\item[v1.5] Added four original ready-made sizes to 27 large-operator
+  series, including their existing character variants. Each series now
+  contains six finite designs. Ordinary text/display selection is
+  unchanged. Reorganized character variants and stylistic sets,
+  separated independent symbol choices, and added feature labels and
+  numbered-choice names.
+\item[v1.6] Included italic correction in ordinary mathematical advances
+  and added compensating right-lower MATH kerns. Preserved source pair
+  kerning, accent attachment and dedicated operator metrics.
+\item[v1.7] Rewrote the converter from a written design, with fontTools
+  and AFDKO \code{tx} instead of FontForge and \code{tftopl}, and wrote
+  the computed values to tables. Kept the Type~1 hints. Centred
+  combining accents by their box and lowered script accents. Used sup2
+  for SuperscriptShiftUp. Added script-size delimiter series and outer
+  bearings to vectors. Added Latin-1 letters to the donor characters.
+  Replaced the Bold donor and the extended donor coverage by fixed
+  donor characters, and simplified the build options.
+\item[v2.0] Dropped pair kerning (GPOS) and built the spacing into the
+  advance width and outline position of each glyph. The values are
+  computed by least squares, with the TFM kerns as targets and a lower
+  limit on the space next to delimiters as a constraint. Added space
+  inside parentheses and brackets and to the advance widths of
+  $\lfloor$ and $\lceil$. Fitted the MATH kerns to the new advance
+  widths, with values at all four corners. The spacing is the same in
+  every engine. The build needs NumPy and SciPy.
+\end{description}
+
+% ======================================================================
+\section{License}
+
+The fonts contain the outlines of the MathTime Professional~2 fonts,
+\textcopyright\ Publish or Perish, Inc. They are an unofficial
+conversion for the licensee's own use. Like the Type~1 fonts, they may
+be embedded in documents for transfer, display and printout; the font
+files themselves must not be redistributed. mtp2otf and this document
+are under the BSD Zero Clause License.
+
+MathTime is a trademark of Publish or Perish, Inc. This independent
+project is not affiliated with or endorsed by Publish or Perish, Inc.,
+Personal \TeX, Inc. (PC\TeX), or Artifex Software.
+
+\end{document}

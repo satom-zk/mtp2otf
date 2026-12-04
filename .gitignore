@@ -22,7 +22,8 @@ __pycache__/
 *.synctex.gz
 *.pdf
 !/doc/mtp2otf.pdf
-!/doc/mtp2otf-guide.pdf
+!/doc/test-luatex-mtp2otf.pdf
+!/doc/test-word-mtp2otf.pdf
 
 # Local archives/editor files
 *.zip
