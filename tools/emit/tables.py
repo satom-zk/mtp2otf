@@ -81,13 +81,8 @@ def _corners(kerns):
 
 def _fit(report):
     """The values the spacing fit decided (design document, 4.5)."""
-    for context, value in report.c.items():
-        yield "c", context, value
-    yield "shift", "", report.shift
     for role, (left, right), weight in report.weights:
         yield "weight", "%s %s %s" % (role, chr(left), chr(right)), weight
-    for codepoint, size, value in report.floor_widening:
-        yield "widening", "%04X %d" % (codepoint, size), value
     for role, count, before, after in report.systems:
         yield "system", role, "%d glyphs, RMS %.1f -> %.1f" % (
             count, before, after)

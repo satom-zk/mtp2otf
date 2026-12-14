@@ -10,8 +10,6 @@ from plan.metrics import tfm_char, units
 from plan.spacing import fit as fitting
 from plan.spacing.ink import Gaps
 
-DIGITS = range(48, 58)
-
 
 @dataclass(frozen=True)
 class Report:
@@ -20,16 +18,13 @@ class Report:
     rows: tuple         # (glyph, change of advance, move of outline)
     systems: tuple      # (role, fitted slots, RMS before, RMS after)
     weights: tuple      # (role, pair, weight) of the differential rule
-    c: dict             # delimiter context -> change of its side bearing
-    shift: int
-    floor_widening: tuple   # (code point, size, units)
 
 
-def plan_spacing(design, sources, glyphs, optical, codepoint_glyph):
+def plan_spacing(design, sources, glyphs, codepoint_glyph):
     """Return the glyphs with the spacing applied, and a Report.
 
-    glyphs: the plan's glyphs in order; optical: text glyph name ->
-    (script, scriptscript) names; codepoint_glyph: code point -> name.
+    glyphs: the plan's glyphs in order; codepoint_glyph: code point ->
+    name.
     """
     rules = design.spacing
     by_name = {glyph.name: glyph for glyph in glyphs}
@@ -62,14 +57,14 @@ def plan_spacing(design, sources, glyphs, optical, codepoint_glyph):
                        key=lambda glyph: not glyph.codepoints)
         return found[0] if found else None
 
-    delimiter = {name: by_name[codepoint_glyph[getattr(rules, group)[0]]]
+    delimiter = {name: by_name[codepoint_glyph[getattr(rules, group)]]
                  for name, group, _ in fitting.CONTEXTS}
 
-    def make_fit(role, slots):
+    def make_fit(role, slots, floor=None):
         def kern(a, b):
             return kern_of(text_glyph(role, a), text_glyph(role, b))
         context_gaps = {}
-        for name, _, side in fitting.CONTEXTS:
+        for name, _, side in fitting.CONTEXTS if floor else ():
             d = delimiter[name]
             row = {}
             for s in slots:
@@ -77,96 +72,61 @@ def plan_spacing(design, sources, glyphs, optical, codepoint_glyph):
                 pair = (d, g) if side == "l" else (g, d)
                 row[s] = gaps.gap(*pair, kern=kern_of(*pair))
             context_gaps[name] = row
-        return fitting.Fit(slots, kern, context_gaps, rules.floor)
+        return fitting.Fit(slots, kern, context_gaps, floor)
 
-    # 1. Latin letters of each Latin role: r and l, and c from the
-    # first.
+    def latin_floor(role):
+        """The floors of the Latin letters of a role: only for the
+        letters listed, after an opening or before a closing
+        delimiter."""
+        opening = rules.opening_floors.get(role.name, {})
+        closing = rules.closing_floors.get(role.name, {})
+
+        def floor(context, slot):
+            listed = opening if context in fitting.OPENING else closing
+            return listed.get(chr(slot))
+        return floor
+
+    # 1. Latin letters of each Latin role.
     letters = [ord(ch) for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                "abcdefghijklmnopqrstuvwxyz"]
     values, weights = {}, []
-    c = None
     latin_roles = [design.roles[r] for r in rules.latin if r in present]
     for role in latin_roles:
-        fit = make_fit(role, letters)
-        result, c_found, chosen = fitting.latin(fit, rules, c)
-        if c is None:
-            c = c_found
+        fit = make_fit(role, letters, latin_floor(role))
+        result, chosen = fitting.latin(fit, rules)
         values[role.name] = result
         weights += [(role.name, pair, w) for pair, w in chosen.items()]
-    # 2. The other glyphs of every kern system.
+    # 2. The other glyphs of every kern system.  Upright glyphs keep
+    # their side bearings; their kerns are met by the other side.
     summaries = []
     for role in roles:
-        fixed = values.get(role.name, {})
-        slots = sorted(set(fixed) | set(_system_slots(
+        latin = values.get(role.name, {})
+        slots = sorted(set(latin) | set(_system_slots(
             role, design, sources, text_glyph, kern_of,
             rules.excluded_slots)))
+        upright = rules.upright.get(role.name, frozenset())
+        fixed = {**latin, **{s: (0, 0) for s in slots if s in upright}}
         fit = make_fit(role, slots)
-        has_latin = role.name in values
-        rest, _ = fitting.solve(
-            fit, fixed=fixed, c=c if has_latin else _zero(),
-            alpha=rules.alpha if has_latin else 0, gauge=not fixed,
-            blocks=[tuple(DIGITS)])
+        rest = fitting.solve(fit, fixed=fixed,
+                             gauge=None if latin else "balance")
         values[role.name] = {**fixed, **rest}
         before = [fit.kern(a, b) for a in slots for b in slots]
         after = fitting.errors(fit, values[role.name]).values()
         summaries.append((role.name, len(slots), _rms(before), _rms(after)))
-    # 3. The common move of the outlines, set by the upright d.
-    first = latin_roles[0].name
-    shift = fitting.shift(rules, values[first])
-    for name in rules.shifted:
-        role_values = values.get(name, {})
-        for s, (r, l) in role_values.items():
-            role_values[s] = (r - shift, l + shift)
-    c = {name: v - shift if name in fitting.OPENING else v + shift
-         for name, v in c.items()}
 
     changes = {}        # glyph name -> (change of advance, move)
-
-    def change(glyph, advance, move):
-        old = changes.get(glyph.name, (0, 0))
-        changes[glyph.name] = (old[0] + advance, old[1] + move)
-
     for role in roles:
         for s, (r, l) in values[role.name].items():
+            if (r, l) == (0, 0):
+                continue
             for source in (role.text, role.script, role.scriptscript):
                 for glyph in by_origin.get((source, s), ()):
-                    change(glyph, r + l, l)
-    # 4. The delimiters' side bearings, on their copies and sizes.
-    for name, group, side in fitting.CONTEXTS:
-        for codepoint in getattr(rules, group):
-            for glyph in _family(design, by_name,
-                                 codepoint_glyph[codepoint]):
-                change(glyph, c[name], c[name] if side == "r" else 0)
-    updated = _apply(glyphs, changes)
-    # 5. The opening floor and ceiling, wide enough for f j y p.
-    new = {glyph.name: glyph for glyph in updated}
-    widening = []
-    base = [codepoint_glyph[cp] for cp in rules.floor_brackets]
-    letter_names = [text_glyph(latin_roles[0], ord(ch)).name
-                    for ch in rules.floor_letters]
-    for size in range(3):
-        def sized(name):
-            return name if size == 0 else optical[name][size - 1]
-        bracket = sized(base[0])
-        needs = []
-        for name in letter_names:
-            old, now = by_name[sized(name)], new[sized(name)]
-            original = gaps.gap(by_name[bracket], old)
-            needs.append(min(rules.floor, original)
-                         - gaps.gap(new[bracket], now))
-        amount = fitting.floor_widening(needs)
-        for name in base:
-            widening.append((by_name[name].codepoints[0], size, amount))
-            change(by_name[sized(name)], amount, 0)
+                    old = changes.get(glyph.name, (0, 0))
+                    changes[glyph.name] = (old[0] + r + l, old[1] + l)
     updated = _apply(glyphs, changes)
     rows = tuple((name,) + changes[name] for name in
                  [g.name for g in glyphs if g.name in changes])
-    return updated, Report(rows, tuple(summaries), tuple(weights), c,
-                           shift, tuple(widening))
-
-
-def _zero():
-    return {name: 0 for name, _, _ in fitting.CONTEXTS}
+    return updated, Report(rows, tuple(summaries), tuple(weights))
 
 
 def _rms(values):
@@ -187,21 +147,6 @@ def _system_slots(role, design, sources, text_glyph, kern_of, excluded):
             if right is not None and kern_of(left, right):
                 slots.update((a, b))
     return sorted(slots - set(excluded))
-
-
-def _family(design, by_name, name):
-    """A glyph and the glyphs reached from it that keep its slot's box
-    in one of its role's sizes: its script and scriptscript forms and
-    its alternates (named after it, section 11.2).  Stages scaled from
-    it have no origin and are left alone (section 4.5.5)."""
-    root = by_name[name]
-    role = design.role_of(root.origin[0])
-    sizes = {role.text, role.script, role.scriptscript}
-    return [glyph for glyph in by_name.values()
-            if (glyph.name == name or glyph.name.startswith(name + "."))
-            and glyph.origin
-            and glyph.origin[0] in sizes
-            and glyph.origin[1] == root.origin[1]]
 
 
 def _apply(glyphs, changes):

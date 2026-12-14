@@ -169,39 +169,72 @@ def _spacing(table, roles):
                 table.fail("unknown role %r" % word)
         return words
 
-    def pair(word):
-        letter, _, weight = word.partition(":")
-        if not LETTER.fullmatch(letter):
-            table.fail("not a letter: %r" % letter)
-        return letter, table.number(weight)
+    def role_words(name):
+        """(role, rest) for words role:rest."""
+        for word in get(name).split():
+            role, _, rest = word.partition(":")
+            if role not in roles:
+                table.fail("unknown role %r" % role)
+            yield role, rest
+
+    def floors(name):
+        """role -> letter -> floor, from words role:letters:floor."""
+        result = {}
+        for role, rest in role_words(name):
+            chars, _, floor = rest.partition(":")
+            for ch in chars:
+                if not LETTER.fullmatch(ch):
+                    table.fail("not a letter: %r" % ch)
+                result.setdefault(role, {})[ch] = table.number(floor)
+        return result
+
+    def upright():
+        """role -> slots, from words role:slot or role:first-last."""
+        result = {}
+        for role, rest in role_words("upright"):
+            first, _, last = rest.partition("-")
+            slots = range(table.number(first),
+                          table.number(last or first) + 1)
+            result.setdefault(role, set()).update(slots)
+        return {role: frozenset(slots) for role, slots in result.items()}
+
+    def pairs():
+        words = tuple(get("pairs").split())
+        for word in words:
+            if len(word) != 2 or not all(map(LETTER.fullmatch, word)):
+                table.fail("not a pair of letters: %r" % word)
+        return words
 
     spacing = Spacing(
-        floor=table.number(get("floor")),
-        alpha=table.number(get("alpha")),
         systems=role_names("systems"),
         latin=role_names("latin"),
         excluded_slots=frozenset(
             table.number(word) for word in get("excluded_slots").split()),
+        upright=upright(),
+        gauge_letter=letters("gauge_letter")[0],
         differential=letters("differential")[0],
         variables=letters("variables"),
+        pairs=pairs(),
         threshold=table.number(get("threshold")),
         weights=tuple(table.number(w) for w in get("weights").split()),
-        shift_pairs=tuple(pair(w) for w in get("shift_pairs").split()),
-        shifted=role_names("shifted"),
-        paren_open=table.codepoints(get("paren_open")),
-        paren_close=table.codepoints(get("paren_close")),
-        bracket_open=table.codepoints(get("bracket_open")),
-        bracket_close=table.codepoints(get("bracket_close")),
-        bar=table.codepoints(get("bar")),
-        floor_brackets=table.codepoints(get("floor_brackets")),
-        floor_letters=letters("floor_letters"),
+        opening_floors=floors("opening_floors"),
+        closing_floors=floors("closing_floors"),
+        paren_open=table.codepoint(get("paren_open")),
+        paren_close=table.codepoint(get("paren_close")),
+        bracket_open=table.codepoint(get("bracket_open")),
+        bracket_close=table.codepoint(get("bracket_close")),
+        bar=table.codepoint(get("bar")),
     )
     if set(values) != set(Spacing.__dataclass_fields__):
         table.fail("unknown parameters %s" % " ".join(
             sorted(set(values) - set(Spacing.__dataclass_fields__))))
-    if not set(spacing.latin) <= set(spacing.shifted) <= set(spacing.systems):
-        table.fail("shifted roles must include the latin roles and be "
-                   "fitted systems")
+    if not set(spacing.latin) <= set(spacing.systems):
+        table.fail("latin roles must be fitted systems")
+    if not (set(spacing.opening_floors) | set(spacing.closing_floors)) \
+            <= set(spacing.latin):
+        table.fail("floors are for latin roles only")
+    if not set(spacing.upright) <= set(spacing.systems):
+        table.fail("upright slots are for fitted systems only")
     return spacing
 
 

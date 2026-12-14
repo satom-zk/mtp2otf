@@ -1,19 +1,18 @@
 parameter	value
-floor	55
-alpha	1
 systems	mi bmi mf bmf
 latin	mi bmi
 excluded_slots	46 58 59
+upright	mi:48-57 mi:61 mi:127-175 mi:177 mi:179 mi:182 bmi:127-175
+gauge_letter	o
 differential	d
 variables	x y z t s u v r w p q
+pairs	ij
 threshold	20
 weights	2 3 5 10 20 30 50 100 200 500
-shift_pairs	x:29 y:17 t:15 z:6 s:2
-shifted	mi bmi
-paren_open	0028 27EE
-paren_close	0029 27EF
+opening_floors	mi:fp:20 bmi:fpy:20
+closing_floors	mi:ABCDEFGHIJKLMNOPQRSTUVWXYZ:20 bmi:ABCDEFGHIJKLMNOPQRSTUVWXYZ:20
+paren_open	0028
+paren_close	0029
 bracket_open	005B
 bracket_close	005D
 bar	007C
-floor_brackets	230A 2308
-floor_letters	f j y p

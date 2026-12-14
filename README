@@ -1,4 +1,4 @@
-mtp2otf 2.0
+mtp2otf 2.1
 ===========
 Convert MathTime(TM) Professional 2 Type 1 fonts to OpenType MATH.
 The build writes an .otf with CFF outlines and a .ttf with TrueType

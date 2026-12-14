@@ -98,8 +98,7 @@ def _log(plan, names, package_paths, donor, outputs):
         "  code points %d" % sum(len(g.codepoints) for g in plan.glyphs),
         "  features %s" % " ".join(f.tag for f in plan.features),
         "  stretch constructions %d" % len(plan.constructions),
-        "  spacing shift %d, glyphs %d" % (
-            plan.spacing.shift, len(plan.spacing.rows)),
+        "  spacing glyphs %d" % len(plan.spacing.rows),
         "  hint dictionaries %d" % (len(plan.hints) + 1),
         "  groups %s" % " ".join(
             "%s %d" % item for item in sorted(groups.items())),

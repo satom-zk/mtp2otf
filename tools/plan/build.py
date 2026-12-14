@@ -103,7 +103,7 @@ def make_plan(design, sources, lite=False):
     # The TFM kerns become side bearings and MathKern (design
     # document, section 4.5).
     ordered, spacing = plan_spacing(
-        design, sources, ordered, optical,
+        design, sources, ordered,
         {c: glyph.name for glyph in encoded for c in glyph.codepoints})
     family, postscript = product.names(lite)
     return Plan(
